@@ -1,5 +1,3 @@
-
-
 (function () {
   "use strict";
 
@@ -9,6 +7,7 @@
   const SOLDE_INITIAL = 25; // nombre de jours de congé par an
 
   let conges = [
+    { id: genererId(), debut: "2026-10-19", fin: "2026-10-20", jours: 2, statut: "refuse" },
     { id: genererId(), debut: "2026-10-05", fin: "2026-10-10", jours: 3, statut: "attente" },
     { id: genererId(), debut: "2026-11-14", fin: "2026-11-14", jours: 1, statut: "valide" },
     { id: genererId(), debut: "2027-01-03", fin: "2027-01-07", jours: 5, statut: "valide" },
@@ -102,7 +101,7 @@
   // ----------------------------------------------------------------
   function joursRestants() {
     const pris = conges
-      .filter((c) => c.statut === "valide" || c.statut === "attente")
+      .filter((c) => c.statut === "valide" || c.statut === "attente" || c.statut === "brouillon")
       .reduce((total, c) => total + c.jours, 0);
     return Math.max(SOLDE_INITIAL - pris, 0);
   }
@@ -122,6 +121,7 @@
   function styleStatut(statut) {
     if (statut === "valide") return { texte: "Validé", classe: "badge-valide" };
     if (statut === "refuse") return { texte: "Refusé", classe: "badge-refuse" };
+    if (statut === "brouillon") return { texte: "Brouillon", classe: "badge-brouillon" };
     return { texte: "En attente..", classe: "badge-attente" };
   }
 
@@ -139,10 +139,15 @@
     liste.forEach((conge) => {
       const { texte, classe } = styleStatut(conge.statut);
       const periode = `${formatFR(conge.debut)} au ${formatFR(conge.fin)}`;
-      const boutonSupprimer = `
+
+      const boutonSoumettre = conge.statut === "brouillon"
+        ? `<button class="btn-soumettre" data-action="soumettre" data-id="${conge.id}">Soumettre</button>`
+        : "";
+      const boutonSupprimer = conge.statut === "refuse" ? "" : `
         <button class="btn-delete" data-action="delete" data-id="${conge.id}" aria-label="Supprimer" title="Supprimer">
           <span class="material-icons text-[18px]">close</span>
         </button>`;
+      const actions = `<div class="flex items-center justify-end gap-2">${boutonSoumettre}${boutonSupprimer}</div>`;
 
       // Ligne du tableau (version bureau)
       const tr = document.createElement("tr");
@@ -152,7 +157,7 @@
         <td class="px-4 py-3.5 font-medium text-ink whitespace-nowrap">${periode}</td>
         <td class="px-4 py-3.5 text-muted">${conge.jours}</td>
         <td class="px-4 py-3.5"><span class="badge-statut ${classe}">${texte}</span></td>
-        <td class="px-4 py-3.5 text-right">${boutonSupprimer}</td>`;
+        <td class="px-4 py-3.5 text-right">${actions}</td>`;
       tableBody.appendChild(tr);
 
       // Carte équivalente (version mobile)
@@ -165,7 +170,7 @@
             <p class="font-medium text-ink text-sm">${periode}</p>
             <p class="text-xs text-muted mt-1">${conge.jours} jour(s)</p>
           </div>
-          ${boutonSupprimer}
+          ${actions}
         </div>
         <span class="badge-statut ${classe} mt-3">${texte}</span>`;
       mobileList.appendChild(card);
@@ -174,8 +179,8 @@
     joursRestantsEl.textContent = joursRestants();
   }
 
-  // Supprime une ligne avec une petite animation de fondu
-  function supprimerConge(id) {
+  // Fait vraiment disparaître la ligne (animation de fondu puis suppression des données)
+  function executerSuppression(id) {
     const elements = document.querySelectorAll(`[data-id="${id}"]`);
     if (elements.length === 0) return;
     elements.forEach((el) => el.classList.add("fade-out"));
@@ -186,21 +191,111 @@
     }, 300);
   }
 
-  // Un seul écouteur par zone (délégation) : on regarde si le clic vient d'une croix
-  function clicSurSuppression(event) {
-    const bouton = event.target.closest('[data-action="delete"]');
-    if (bouton) supprimerConge(bouton.dataset.id);
+  // Décide si une confirmation est nécessaire avant de supprimer, selon le statut du congé
+  function supprimerConge(id) {
+    const conge = conges.find((c) => c.id === id);
+    if (!conge) return;
+
+    // Un brouillon n'a pas encore été envoyé : pas besoin de confirmation
+    if (conge.statut === "brouillon") {
+      executerSuppression(id);
+      return;
+    }
+
+    // Congé déjà validé : confirmation renforcée (avec la petite croix supplémentaire)
+    if (conge.statut === "valide") {
+      demanderConfirmation(
+        "Congé déjà validé",
+        "Ce congé a déjà été validé. Voulez-vous vraiment le supprimer ?",
+        true,
+        () => executerSuppression(id)
+      );
+      return;
+    }
+    if (conge.statut === "refuse"){
+      return;
+    }
+    // En attente ou refusé : confirmation simple
+    demanderConfirmation(
+      "Supprimer la demande ?",
+      "Cette action est définitive.",
+      false,
+      () => executerSuppression(id)
+    );
   }
-  tableBody.addEventListener("click", clicSurSuppression);
-  mobileList.addEventListener("click", clicSurSuppression);
+
+  // Fait passer un brouillon en "En attente" (soumission au chef de projet)
+  function soumettreConge(id) {
+    const conge = conges.find((c) => c.id === id);
+    if (!conge) return;
+    conge.statut = "attente";
+    afficherTableau();
+    afficherToast("Demande soumise, en attente de validation.");
+  }
+
+  // Un seul écouteur par zone (délégation) : on regarde quelle action a été cliquée
+  function clicSurAction(event) {
+    const boutonSupprimer = event.target.closest('[data-action="delete"]');
+    if (boutonSupprimer) { supprimerConge(boutonSupprimer.dataset.id); return; }
+
+    const boutonSoumettre = event.target.closest('[data-action="soumettre"]');
+    if (boutonSoumettre) soumettreConge(boutonSoumettre.dataset.id);
+  }
+  tableBody.addEventListener("click", clicSurAction);
+  mobileList.addEventListener("click", clicSurAction);
+
+  // ---- Petite modale "Oui / Non" réutilisée pour toutes les suppressions ----
+  const confirmOverlay = document.getElementById("confirm-overlay");
+  const confirmTitre = document.getElementById("confirm-titre");
+  const confirmMessage = document.getElementById("confirm-message");
+  const confirmBadge = document.getElementById("confirm-badge");
+  const confirmOui = document.getElementById("confirm-oui");
+  const confirmNon = document.getElementById("confirm-non");
+  let actionAConfirmer = null;
+
+  function demanderConfirmation(titre, message, avecCroixSupplementaire, action) {
+    confirmTitre.textContent = titre;
+    confirmMessage.textContent = message;
+    confirmBadge.classList.toggle("hidden", !avecCroixSupplementaire);
+    actionAConfirmer = action;
+    confirmOverlay.classList.remove("hidden");
+    confirmOverlay.classList.add("flex-visible");
+  }
+
+  function fermerConfirmation() {
+    confirmOverlay.classList.remove("flex-visible");
+    confirmOverlay.classList.add("hidden");
+    actionAConfirmer = null;
+  }
+
+  confirmOui.addEventListener("click", () => {
+    if (actionAConfirmer) actionAConfirmer();
+    fermerConfirmation();
+  });
+  confirmNon.addEventListener("click", fermerConfirmation);
+  confirmOverlay.addEventListener("click", (event) => {
+    if (event.target === confirmOverlay) fermerConfirmation();
+  });
 
   // ==================================================================
   // 7) MODALE CALENDRIER (sélection des jours de congé à demander)
   // ==================================================================
 
-  // Les 12 mois affichables, en 2 paquets de 6 (le 2e s'affiche via un bouton)
-  const MOIS_PHASE_1 = [6, 7, 8, 9, 10, 11].map((m) => ({ annee: 2026, mois: m }));   // juil. -> déc. 2026
-  const MOIS_PHASE_2 = [0, 1, 2, 3, 4, 5].map((m) => ({ annee: 2027, mois: m }));     // janv. -> juin 2027
+  // Construit une liste de "nombre" mois consécutifs à partir d'une date de départ
+  function moisSuivants(depart, nombre) {
+    const liste = [];
+    for (let i = 0; i < nombre; i++) {
+      const d = new Date(depart.getFullYear(), depart.getMonth() + i, 1);
+      liste.push({ annee: d.getFullYear(), mois: d.getMonth() });
+    }
+    return liste;
+  }
+
+  // Les 12 mois affichables, en 2 paquets de 6, à partir du mois en cours
+  // (le 2e paquet s'affiche via un bouton). Se met à jour tout seul chaque mois.
+  const moisEnCours = new Date();
+  const MOIS_PHASE_1 = moisSuivants(new Date(moisEnCours.getFullYear(), moisEnCours.getMonth(), 1), 6);
+  const MOIS_PHASE_2 = moisSuivants(new Date(moisEnCours.getFullYear(), moisEnCours.getMonth() + 6, 1), 6);
 
   // Liste des jours fériés (au format "AAAA-MM-JJ") pour toutes les années utilisées
   const FERIES = new Set();
@@ -258,9 +353,12 @@
       case_.dataset.index = toutesLesCases.length;
       case_.tabIndex = indisponible ? -1 : 0;
       if (ferie) case_.title = "Jour férié";
+      // "fixe" = bloqué pour une raison qui ne change jamais (passé/week-end/férié) :
+      // rafraichirStatutsCalendrier() ne doit jamais toucher à ces cases-là.
+      if (indisponible) { case_.dataset.bloque = "1"; case_.dataset.fixe = "1"; }
 
       grille.appendChild(case_);
-      toutesLesCases.push({ iso, el: case_, indisponible });
+      toutesLesCases.push({ iso, el: case_ });
     }
 
     carte.appendChild(grille);
@@ -273,15 +371,46 @@
     liste.forEach(({ annee, mois }) => calendarGrid.appendChild(construireMois(annee, mois, today)));
   }
 
+  // Renvoie le statut du congé existant qui couvre ce jour (ou null si aucun).
+  // Un jour de week-end/férié à l'intérieur d'une période n'est jamais concerné
+  // (il est déjà bloqué pour une autre raison, voir dataset.fixe).
+  function congeDuJour(iso) {
+    const conge = conges.find((c) => iso >= c.debut && iso <= c.fin);
+    return conge ? conge.statut : null;
+  }
+
+  // Recolore/bloque les cases du calendrier selon les congés existants.
+  // Appelée à chaque ouverture de la modale (les congés peuvent avoir changé).
+  function rafraichirStatutsCalendrier() {
+    toutesLesCases.forEach((c) => {
+      if (c.el.dataset.fixe) return; // passé/week-end/férié : jamais concerné
+
+      c.el.classList.remove("conge-brouillon", "conge-attente", "conge-valide", "conge-refuse");
+      delete c.el.dataset.bloque;
+      c.el.tabIndex = 0;
+      c.el.title = "";
+
+      const statut = congeDuJour(c.iso);
+      if (statut) {
+        c.el.classList.add("conge-" + statut);
+        c.el.dataset.bloque = "1";
+        c.el.tabIndex = -1;
+        c.el.title = "Congé : " + styleStatut(statut).texte;
+      }
+    });
+  }
+
   // Construction initiale : les 6 premiers mois + le bouton "voir plus"
   function initCalendrier() {
     calendarGrid.innerHTML = "";
     toutesLesCases = [];
     afficherMois(MOIS_PHASE_1);
     attacherEvenementsCalendrier();
+    rafraichirStatutsCalendrier();
 
     btnMoreMonths.addEventListener("click", () => {
       afficherMois(MOIS_PHASE_2);
+      rafraichirStatutsCalendrier();
       btnMoreMonths.classList.add("hidden");
     });
   }
@@ -300,9 +429,7 @@
   function caseSelectionnable(el) {
     return el && el.classList.contains("day-cell")
       && !el.classList.contains("empty")
-      && !el.classList.contains("disabled")
-      && !el.classList.contains("weekend")
-      && !el.classList.contains("ferie");
+      && !el.dataset.bloque;
   }
 
   // Retrouve tous les jours qui forment la "période" contenant `iso`
@@ -352,7 +479,7 @@
     selection = new Set(selectionAvantGlisser);
     for (let i = debut; i <= fin; i++) {
       const c = toutesLesCases[i];
-      if (c.indisponible) continue;
+      if (c.el.dataset.bloque) continue;
       if (modeAjout) selection.add(c.iso); else selection.delete(c.iso);
     }
     rafraichirAffichageCalendrier();
@@ -461,6 +588,7 @@
   function ouvrirModale() {
     selection = new Set();
     joursDisponiblesEl.textContent = joursRestants();
+    rafraichirStatutsCalendrier();
     rafraichirAffichageCalendrier();
     modalOverlay.classList.remove("hidden");
     modalOverlay.classList.add("flex-visible");
@@ -479,7 +607,9 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modalOverlay.classList.contains("hidden")) fermerModale();
+    if (event.key !== "Escape") return;
+    if (!confirmOverlay.classList.contains("hidden")) { fermerConfirmation(); return; }
+    if (!modalOverlay.classList.contains("hidden")) fermerModale();
   });
 
   btnConfirmer.addEventListener("click", () => {
@@ -487,14 +617,14 @@
 
     const periodes = regrouperEnPeriodes();
     periodes.forEach((p) => {
-      conges.unshift({ id: genererId(), debut: p.debut, fin: p.fin, jours: p.jours, statut: "attente" });
+      conges.unshift({ id: genererId(), debut: p.debut, fin: p.fin, jours: p.jours, statut: "brouillon" });
     });
 
     afficherTableau();
     fermerModale();
     afficherToast(periodes.length > 1
-      ? `${periodes.length} périodes de congé envoyées.`
-      : "Demande de congé envoyée.");
+      ? `${periodes.length} brouillons créés. Pensez à les soumettre.`
+      : "Brouillon créé. Cliquez sur \"Soumettre\" pour l'envoyer.");
   });
 
   // ----------------------------------------------------------------

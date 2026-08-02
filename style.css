@@ -66,6 +66,24 @@ body {
 .badge-refuse { background: #FDECEC; color: #B91C1C; }
 .badge-refuse::before { background: #DC2626; }
 
+.badge-brouillon { background: #F1EEFE; color: #6845F0; }
+.badge-brouillon::before { background: #7C5CFC; }
+
+/* Bouton "Soumettre" (visible seulement sur un congé en brouillon) */
+.btn-soumettre {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2563EB;
+  background: #EAF2FE;
+  padding: 6px 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+.btn-soumettre:hover {
+  background: #DCE8FE;
+}
+
 /* Bouton de suppression */
 .btn-delete {
   width: 30px;
@@ -212,6 +230,49 @@ body {
 
 .day-cell.selected:hover {
   background: #3E51BE;
+}
+
+/* Jours déjà couverts par un congé existant : couleur selon le statut */
+.day-cell.conge-brouillon {
+  background: #F1EEFE;
+  color: #6845F0;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.day-cell.conge-attente {
+  background: #DCE8FE;
+  color: #1D4ED8;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.day-cell.conge-valide {
+  background: #D3F5E1;
+  color: #15803D;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.day-cell.conge-refuse {
+  background: #FBDADA;
+  color: #B91C1C;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+  text-decoration: line-through;
+}
+
+/* ---------- Modale de confirmation (suppression) ---------- */
+#confirm-overlay {
+  display: none;
+}
+#confirm-overlay.flex-visible {
+  display: flex;
+  animation: overlay-in 0.15s ease-out;
+}
+#confirm-overlay > div {
+  animation: panel-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ---------- Toast ---------- */
