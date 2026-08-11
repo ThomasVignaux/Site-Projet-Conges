@@ -1,0 +1,367 @@
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Tableau principal ---------- */
+.row-conge {
+  background: #FBFCFE;
+  transition: background-color 0.15s ease, opacity 0.3s ease, transform 0.3s ease;
+}
+.row-conge:hover {
+  background: #F5F7FD;
+}
+.row-conge td:first-child {
+  border-top-left-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+.row-conge td:last-child {
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+.row-conge td {
+  border-top: 1px solid #ECEFF6;
+  border-bottom: 1px solid #ECEFF6;
+}
+
+.card-conge {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.fade-out {
+  opacity: 0;
+  transform: translateX(6px) scale(0.98);
+}
+
+/* Badges de statut */
+.badge-statut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge-statut::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.badge-attente { background: #EAF2FE; color: #2563EB; }
+.badge-attente::before { background: #2563EB; }
+
+.badge-valide { background: #EAFBF1; color: #15803D; }
+.badge-valide::before { background: #16A34A; }
+
+.badge-refuse { background: #FDECEC; color: #B91C1C; }
+.badge-refuse::before { background: #DC2626; }
+
+.badge-brouillon { background: #F1EEFE; color: #6845F0; }
+.badge-brouillon::before { background: #7C5CFC; }
+
+/* Bouton "Soumettre" (visible seulement sur un congé en brouillon) */
+.btn-soumettre {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2563EB;
+  background: #EAF2FE;
+  padding: 6px 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+.btn-soumettre:hover {
+  background: #DCE8FE;
+}
+
+/* Bouton de suppression */
+.btn-delete {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: #DC2626;
+  background: transparent;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.btn-delete:hover {
+  background: #FDECEC;
+}
+.btn-delete:active {
+  transform: scale(0.92);
+}
+
+/* ---------- Modale ---------- */
+#modal-overlay {
+  display: none;
+}
+#modal-overlay.flex-visible {
+  display: flex;
+  animation: overlay-in 0.15s ease-out;
+}
+#modal-panel {
+  animation: panel-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- Grille calendrier ---------- */
+.month-card {
+  border: 1px solid #E6E9F2;
+  border-radius: 14px;
+  padding: 14px;
+  background: #FBFCFE;
+}
+
+.month-title {
+  font-family: 'Lexend', sans-serif;
+  font-weight: 600;
+  font-size: 13.5px;
+  text-transform: capitalize;
+  color: #1E2333;
+  margin-bottom: 10px;
+  padding-left: 2px;
+}
+
+.weekday-row,
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.weekday-cell {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9AA1B1;
+  text-align: center;
+  padding-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.day-cell {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: #374151;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  transition: background-color 0.10s ease, border-color 0.10s ease, color 0.10s ease;
+}
+
+.day-cell.empty {
+  cursor: default;
+  pointer-events: none;
+}
+
+.day-cell:not(.empty):not(.disabled):hover {
+  background: #EEF1FE;
+}
+
+.day-cell.today {
+  border-color: #C7CEF5;
+}
+
+.day-cell.disabled {
+  color: #C7CBD6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.day-cell.weekend {
+  background: #F5F6F9;
+  color: #B7BCC9;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.day-cell.weekend.disabled {
+  background: transparent;
+}
+
+.day-cell.ferie {
+  background: #FEF3E8;
+  color: #C2760F;
+  cursor: not-allowed;
+  pointer-events: none;
+  font-weight: 600;
+}
+
+.day-cell.ferie.disabled,
+.day-cell.ferie.weekend {
+  background: #F5F6F9;
+  color: #B7BCC9;
+  font-weight: 500;
+}
+
+.day-cell.selected {
+  background: #4F63D2;
+  border-color: #4F63D2;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.day-cell.selected:hover {
+  background: #3E51BE;
+}
+
+/* Jours déjà couverts par un congé existant : couleur selon le statut */
+.day-cell.conge-brouillon {
+  background: #F1EEFE;
+  color: #6845F0;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.day-cell.conge-attente {
+  background: #DCE8FE;
+  color: #1D4ED8;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.day-cell.conge-valide {
+  background: #D3F5E1;
+  color: #15803D;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.day-cell.conge-refuse {
+  background: #FBDADA;
+  color: #B91C1C;
+  font-weight: 600;
+  cursor: not-allowed;
+  pointer-events: none;
+  text-decoration: line-through;
+}
+
+/* ---------- Modale de confirmation (suppression) ---------- */
+#confirm-overlay {
+  display: none;
+}
+#confirm-overlay.flex-visible {
+  display: flex;
+  animation: overlay-in 0.15s ease-out;
+}
+#confirm-overlay > div {
+  animation: panel-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------- Toast ---------- */
+#toast.toast-visible {
+  display: block;
+  animation: toast-in 0.25s ease-out;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ---------- Accessibilité ---------- */
+button:focus-visible,
+.day-cell:focus-visible {
+  outline: 2px solid #4F63D2;
+  outline-offset: 2px;
+}
+
+/* ---------- Style écran du bouton d'impression ---------- */
+.btn-print {
+  padding: 10px 20px; 
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Date/heure de génération : invisible à l'écran, affichée seulement à l'impression */
+.print-datetime {
+  display: none;
+}
+
+/* ---------- Règles d'Impression PDF ---------- */
+@media print {
+  /* Masque les éléments inutiles */
+  header, footer, .nav-bar, .btn-export, .btn-print, .btn-delete, #btn-ajouter{
+    display: none !important;
+  }
+
+  .print-datetime {
+    display: block;
+    position: fixed;
+    bottom: 8mm;
+    left: 8mm;
+    font-family: sans-serif;
+    font-size: 8pt;
+    color: #666;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 8mm; /* Marge réduite à 8mm pour empêcher la 2ème page vide */
+
+    @bottom-center {
+      content: "Page " counter(page) " / " counter(pages);
+      font-family: sans-serif;
+      font-size: 10pt;
+      color: #666;
+    }
+    @bottom-left {
+    content: var(--print-datetime);
+    font-family: sans-serif;
+    font-size: 8pt;
+    color: #666;
+   }
+    @bottom-right {
+      content: "(généré à partir de https://egid.fr)";
+      font-family: sans-serif;
+      font-size: 8pt;
+      color: #666;
+    }
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 11pt;
+    margin: 0;
+    padding: 0;
+  }
+
+  .page-break { 
+    page-break-before: auto !important; 
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
